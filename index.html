@@ -290,10 +290,19 @@ function reason(food, w){
 }
 let outside = false, here = null, area = "";
 let picked = null;   // 사용자가 직접 고른 음식 (없으면 상위 2개)
+let guTracked = false, downVoted = false;
 async function areaName(lat,lng){
   try{
     const j = await fetchJSON(`https://nominatim.openstreetmap.org/reverse?format=json&zoom=16&accept-language=ko&lat=${lat}&lon=${lng}`);
     const a = j.address||{};
+    // 어느 구에서 들어오는지 한 번만 세요 (구 단위까지만, 정확한 위치는 남기지 않아요).
+    // 서울 전체로 넓힐 때 어느 구부터 넣을지 숫자로 고르는 근거가 돼요
+    if(!guTracked){
+      const city = a.city||a.province||"", gu = a.borough||a.city_district||a.county||"";
+      if(/서울/.test(city) && gu) track("gu-" + gu, "접속 지역: " + gu);
+      else track("gu-outside-seoul", "접속 지역: 서울 밖");
+      guTracked = true;
+    }
     return [a.city||a.province||"", a.borough||a.city_district||a.county||"", a.suburb||a.quarter||a.neighbourhood||""].filter(Boolean).join(" ");
   }catch(e){ return ""; }
 }
@@ -385,6 +394,7 @@ document.querySelectorAll("[data-fb]").forEach(b=>b.addEventListener("click",()=
   const up = b.dataset.fb==="up";
   document.querySelectorAll("[data-fb]").forEach(x=>x.setAttribute("aria-pressed", x===b));
   if(!voted){ track(up ? "feedback-up" : "feedback-down", up ? "좋아요" : "별로예요"); voted = true; }
+  if(!up) downVoted = true;
   const t = document.getElementById("fbthanks");
   t.textContent = up ? "고마워요! 😊 더 좋아질 수 있게 의견도 남겨주시면 큰 도움이 돼요." : "어떤 점이 아쉬웠나요? 30초면 돼요. 남겨주신 의견으로 바로 고칠게요.";
   t.classList.remove("hidden");
@@ -402,6 +412,8 @@ function pickFood(el){
     // 고른 음식이 지금 추천 몇 위였는지도 세요. 1, 2위만 고르면 '나눠 보기', 3위 이하면 '다른 음식'을 원한다는 신호예요
     const rank = scores(currentW).findIndex(x=>x.food===picked) + 1;
     if(rank) track("food-pick-rank-" + rank, "음식 골라 보기: 추천 " + rank + "위");
+    // 👎를 누른 뒤에 무엇을 골랐는지도 따로 세요. 3위 아래를 고르면 '아래 음식이 눈에 안 띈다', 1, 2위만 고르면 '나눠 보기'가 필요하다는 신호예요
+    if(rank && downVoted) track("down-then-pick-rank-" + rank, "별로예요 뒤 음식 골라 보기: 추천 " + rank + "위");
   }
   render();
   document.getElementById("rlabel").scrollIntoView({behavior:"smooth", block:"start"});
