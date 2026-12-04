@@ -414,6 +414,18 @@ document.getElementById("rests").addEventListener("click",e=>{
   track(a.dataset.ev, T[a.dataset.ev]);
 });
 
+/* 머문 시간: 10초, 30초, 1분, 3분을 넘길 때마다 한 번씩 세요. 열고 바로 나간 사람과 제대로 써 본 사람을 나눠 봐요 */
+[[10,"10s"],[30,"30s"],[60,"1m"],[180,"3m"]].forEach(([sec,key])=>{
+  setTimeout(()=>{ if(document.visibilityState==="visible") track("stay-"+key, "머문 시간: "+key+" 이상"); }, sec*1000);
+});
+/* 추천 맛집 목록이 화면에 실제로 보였는지 한 번만 세요 (추천을 끝까지 봤는지) */
+try{
+  const seen = new IntersectionObserver(es=>{
+    if(es.some(e=>e.isIntersecting)){ track("list-seen","맛집 목록까지 봄"); seen.disconnect(); }
+  },{threshold:0.3});
+  seen.observe(document.getElementById("rests"));
+}catch(e){}
+
 (async()=>{
   setPreset("today");
   todayW = await loadToday(pos.lat,pos.lng);
