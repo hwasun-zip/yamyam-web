@@ -11,13 +11,14 @@
 
 ## 프로젝트 구성
 
-분석에서 시작해 서버, 웹 서비스 출시와 개선까지 이어진 하나의 프로젝트입니다.
+분석에서 시작해 서버, 웹 서비스 출시와 개선, 서버 연결까지 이어진 하나의 프로젝트입니다.
 
 | 단계 | 기간 | 저장소 | 한 일 |
 |---|---|---|---|
 | 1. 분석 | 2026.07 | [yamyam](https://github.com/hwasun-zip/yamyam) | 날씨와 음식 검색량의 관계를 검증하고 음식별 예측 모델 생성 (그날 1위 음식 적중률 58.8%) |
 | 2. 서버 | 2026.08 | [yamyam-server](https://github.com/hwasun-zip/yamyam-server) | Spring Boot로 날씨 기반 추천 API 구현 |
 | 3. 출시와 개선 | 2026.10 | yamyam-web (현재 저장소) | 웹 서비스 출시, 사용자 피드백 30건으로 v2, v3 개선 |
+| 4. 서버 연결 | 2026.12 | [yamyam-server](https://github.com/hwasun-zip/yamyam-server) | 웹이 Render에 배포한 서버 API를 먼저 부르고, 늦거나 실패하면 브라우저 계산으로 대신 |
 
 <br>
 
@@ -44,7 +45,8 @@
 
 - 모델: 네이버 데이터랩 검색 트렌드와 기상청 날씨로 학습한 음식별 선형 회귀
 - 음식점: 서울시 일반음식점 인허가 데이터 중 강남구 194곳
-- 서버 없이 브라우저에서 모델을 바로 실행하도록 GitHub Pages에 정적 배포
+- 화면은 GitHub Pages, 추천 API는 Render에 배포한 [yamyam-server](https://github.com/hwasun-zip/yamyam-server)
+- 추천은 서버 API(`/api/v1/web/today`)를 먼저 부르고, 4초 안에 응답이 없거나 오류가 나면 브라우저에서 같은 모델로 계산합니다. 서버가 꺼져 있어도 추천은 끊기지 않습니다.
 
 <br>
 
@@ -175,6 +177,28 @@ v2는 10/23 22:44에 배포했고, 그 이후의 설문 응답과 클릭을 v1�
 
 <br>
 
+## 7단계. 서버 연결과 측정 보강 (12/04)
+
+v1부터 v3까지는 서버 없이 브라우저에서 모델을 실행했습니다. 따로 만들어 둔 [yamyam-server](https://github.com/hwasun-zip/yamyam-server)를 Render에 배포하고, 웹이 그 API를 쓰도록 연결했습니다.
+
+| 상황 | 동작 |
+|---|---|
+| 서버가 4초 안에 응답 | 서버 추천을 그대로 표시 |
+| 시간 초과, 오류, 서버의 날씨 조회 실패 | 브라우저에서 같은 모델로 계산 |
+
+서버가 잠들어 있거나 느릴 때 사용자가 기다리지 않도록, 브라우저 계산으로 넘어가는 경로를 남겨 두었습니다.
+
+같은 날 디스콰이엇 피드백을 반영해 측정도 늘렸습니다.
+
+| 클릭 집계 | 알 수 있는 것 |
+|---|---|
+| `api-server`, `api-fallback-timeout`, `api-fallback-error` | 추천이 서버에서 왔는지, 브라우저 계산으로 대신했는지 |
+| `gu-구이름`, `gu-outside-seoul` | 어느 구에서 접속했는지 |
+| `list-seen`, `stay-10s` 등 | 맛집 목록까지 내려 봤는지, 10초, 30초, 1분, 3분 이상 머물렀는지 |
+| `down-then-pick-rank-N` | 👎를 누른 뒤 추천 몇 위 음식을 골라 봤는지 |
+
+<br>
+
 ## 한계
 
 - 응답자 대부분이 지인이라 만족도와 👍가 후하게 나왔을 수 있습니다. 그래서 버튼 수보다 서술형 의견을 기준으로 개선점을 정했습니다.
@@ -192,6 +216,7 @@ v2 의견에서 우선순위가 바뀌었습니다.
 1. **음식 종류 확대** (v2 의견 8건 중 6건): v3의 `food-pick` 결과를 보고 검색 트렌드를 다시 모아 음식을 늘리기
 2. 분류와 정렬 (한식, 일식, 국물, 밥 등)
 3. 서울 전체 음식점 데이터로 확장 (v2에서는 지도 앱 연결로 우회)
+4. 12/04에 추가한 측정으로 서버 응답 비율과 '별로예요' 뒤 고른 음식을 확인하고, 다음 음식 후보를 정하기
 
 <br>
 
@@ -206,4 +231,4 @@ yamyam-web/
 └── README.md
 ```
 
-**사용 기술**: HTML, CSS, JavaScript, GitHub Pages, Open-Meteo API, OpenStreetMap Nominatim, GoatCounter, Google Forms
+**사용 기술**: HTML, CSS, JavaScript, GitHub Pages, Render (Spring Boot 서버), Open-Meteo API, OpenStreetMap Nominatim, GoatCounter, Google Forms
