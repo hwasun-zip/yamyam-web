@@ -46,6 +46,9 @@ header p{margin:0;color:var(--sub);font-size:14px}
 .top .name::after{content:" 추천";font-size:12px;color:var(--accent);margin-left:4px}
 .food{cursor:pointer;border-radius:12px;padding:4px 6px;margin:0 -6px;border:2px solid transparent}
 .food[aria-pressed="true"]{border-color:var(--accent);background:var(--accent-soft)}
+.more{display:flex;flex-wrap:wrap;align-items:center;gap:8px;margin-top:12px}
+.more .mlabel{font-size:12px;color:var(--sub);width:100%}
+.mchip{border:1px solid var(--accent);background:var(--accent-soft);color:var(--ink);border-radius:999px;padding:7px 12px;font-size:13px;cursor:pointer}
 .pickhint{font-size:12px;color:var(--accent);margin:2px 0 8px;font-weight:700}
 ul.rests{list-style:none;margin:0;padding:0}
 ul.rests li{display:flex;justify-content:space-between;gap:10px;padding:12px 0;border-top:1px solid var(--line)}
@@ -108,6 +111,7 @@ footer a{color:var(--sub)}
   <section class="card">
     <div class="label" id="rlabel">가까운 맛집</div>
     <ul class="rests" id="rests"></ul>
+    <div class="more" id="more"></div>
     <button class="primary" id="locbtn">📍 내 위치로 다시 찾기</button>
     <div class="note" id="lnote">기준 위치: 강남역</div>
   </section>
@@ -327,6 +331,10 @@ function render(){
 
   document.getElementById("why").innerHTML = reason(sc[0].food, currentW);
   const top = picked ? [picked] : sc.slice(0,2).map(s=>s.food);
+  // 12/10: 3~5위 음식도 맛집 목록 바로 아래에서 고를 수 있게 (고른 음식의 절반 이상이 3~5위였음)
+  document.getElementById("more").innerHTML = picked ? "" :
+    `<span class="mlabel">다른 음식 맛집도 보기</span>` +
+    sc.slice(2).map(s=>`<button class="mchip" data-more="${s.food}">${EMOJI[s.food]||'🍽️'} ${s.food}</button>`).join("");
   if(outside){
     const q = area.split(" ").slice(-2).join(" ");
     document.getElementById("rlabel").textContent = `내 주변 ${top.join(", ")} 맛집`;
@@ -401,6 +409,13 @@ document.querySelectorAll("[data-fb]").forEach(b=>b.addEventListener("click",()=
   if(FEEDBACK_URL){ const a=document.getElementById("fblink"); a.href=FEEDBACK_URL; a.classList.remove("hidden"); a.classList.toggle("strong", !up); }
 }));
 document.getElementById("fblink").addEventListener("click",()=>track("survey-open","설문 열기"));
+// 12/10: 목록 아래 '다른 음식' 버튼으로 고른 경우를 따로 세요. 3~5위가 눈에 띄면 더 고르는지 확인하는 기준이에요
+document.getElementById("more").addEventListener("click",e=>{
+  const b = e.target.closest("[data-more]");
+  if(!b) return;
+  track("more-food-chip", "다른 음식 맛집 보기 버튼");
+  pickFood({dataset:{food:b.dataset.more}});
+});
 function pickFood(el){
   const f = el.dataset.food;
   picked = picked===f ? null : f;
